@@ -1,4 +1,4 @@
-use crate::syntax::Formula;
+use crate::syntax::{Formula, Quantifier};
 use crate::syntax::Formula::*;
 
 impl Formula {
@@ -34,6 +34,33 @@ impl Formula {
             Close(a, b) => Close(a, Box::new(b.distribution_or())),
             Implies(a, b) => Implies(Box::new(a.distribution_or()), Box::new(b.distribution_or())),
             Ifaif(a, b) => Ifaif(Box::new(a.distribution_or()), Box::new(b.distribution_or())),                 
+        }
+    }
+
+    pub fn push_negation(self) -> Formula {   //doesnt work with implies and ifaif, will propagate error
+        match self {
+            Atomic(a) => Atomic(a),
+            And(a, b) => And(Box::new(a.push_negation()), (Box::new(b.push_negation()))),
+            Or(a,b) => Or(Box::new(a.push_negation()), Box::new(b.push_negation())),
+            Close(quant, a) => Close(quant, Box::new(a.push_negation())),
+            Not(a) => {
+                match *a {
+                    Not(b) => b.push_negation(),
+                    And(b, c) => Or(Box::new(Not(b).push_negation()), Box::new(Not(c).push_negation())),
+                    Or(b, c) => And(Box::new(Not(b).push_negation()), Box::new(Not(c).push_negation())),
+                    Close(quant, b) => {
+                        match quant {
+                            Quantifier::Exists(var) => Close(Quantifier::Forall(var), Box::new(Not(b).push_negation())),
+                            Quantifier::Forall(var) => Close(Quantifier::Exists(var), Box::new(Not(b).push_negation())),
+                        }
+                    },
+                    Atomic(b) => Not(Box::new(Atomic(b))),
+                    _ => panic!("Implies detected"),
+                    
+                }
+            },
+            _ => panic!("Implies detected"),
+
         }
     }
 }
