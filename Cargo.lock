@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "FOL"
+name = "fol"
 version = "0.1.0"

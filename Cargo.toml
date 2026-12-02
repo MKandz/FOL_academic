@@ -1,5 +1,5 @@
 [package]
-name = "FOL"
+name = "fol"
 version = "0.1.0"
 edition = "2024"
 
