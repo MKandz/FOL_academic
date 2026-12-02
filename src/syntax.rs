@@ -8,8 +8,8 @@ pub enum Term {
 }
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Atom {
-    predicative: String,
-    terms: Vec<Term>,    
+    pub predicative: String,
+    pub terms: Vec<Term>,    
 }
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Formula {
@@ -19,8 +19,19 @@ pub enum Formula {
     Or(Box<Formula>, Box<Formula>),
     Implies(Box<Formula>, Box<Formula>),
     Ifaif(Box<Formula>, Box<Formula>),
-    Forall(String, Box<Formula>),
-    Exists(String, Box<Formula>),
+    Close(Quantifier, Box<Formula>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Quantifier {
+    Forall(String),
+    Exists(String),    
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PNF{
+    pub prefixes: Vec<Quantifier>,
+    pub formula: Formula,   
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -30,68 +41,20 @@ pub enum Literal {
 }
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Clause {
-    literals: BTreeSet<Literal>,
+    pub literals: BTreeSet<Literal>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct ClauseSet {
+    pub clauses: BTreeSet<Clause>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Substitution {
-    subs: BTreeMap<String, Term>, 
+    pub subs: BTreeMap<String, Term>, 
 }
 
-impl Term {
-    pub fn term_substitution(&self, subs_set: &Substitution) -> Term {
-        match self {
-            Self::Var(var) => {
-                if let Some(new_var) = subs_set.subs.get(var) {new_var.clone()}
-                else {
-                    Term::Var(var.clone())
-                }                
-            },
 
-            Self::Func(f, terms) => {                
-                
-                let mut new_term_vec: Vec<Term> = Vec::new();
-                for term in terms.iter(){
-                    let new_term = term.term_substitution(subs_set);
-                    new_term_vec.push(new_term);
-                }
-                Term::Func(f.clone(), new_term_vec)
-                
-                
-            }        
-        }
-    }
-
-}
-
-impl Clause {
-    pub fn substitution(&self, subs_set: &Substitution) -> Clause {
-        let mut new_clause = Clause { literals: BTreeSet::new() };
-        let mut new_literal: Literal;
-        
-        for current_literal in self.literals.iter(){
-            let (current_atomic, sign) = match current_literal {
-                Literal::Plus(f) => (f, 0),
-                Literal::Minus(f) => (f, 1),                
-            };
-            let mut new_atomic_vec: Vec<Term> = Vec::new();
-            for term in current_atomic.terms.iter(){
-                let new_term = term.term_substitution(subs_set);
-                new_atomic_vec.push(new_term);                
-            }
-            if sign == 0 {
-                new_literal = Literal::Plus(Atom { predicative: current_atomic.predicative.clone(), terms: new_atomic_vec })
-            }
-            else {
-                new_literal = Literal::Minus(Atom { predicative: current_atomic.predicative.clone(), terms: new_atomic_vec })
-            }
-
-            new_clause.literals.insert(new_literal);                       
-        }
-        new_clause      
-        
-    }
-}
 
 impl fmt::Display for Term {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -151,17 +114,37 @@ impl fmt::Display for Clause {
     }    
 }
 
+impl Display for ClauseSet  {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let _ = write!(f, "{{");
+        
+        for c in self.clauses.iter(){
+            let _ = write!(f, "{}", c);
+        }
+        write!(f, "}}")
+    }
+    
+}
+
+impl fmt::Display for Quantifier {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Quantifier::Exists(var) => write!(f, "∃{}", var),
+            Quantifier::Forall(var) => write!(f, "∀{}", var),            
+        }
+    }
+}
+
 impl Display for Formula  {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Formula::Not(f1) => write!(f, "¬{}", f1),
-            Formula::And(f1, f2) => write!(f, "{}∧{}",f1,f2 ),
+            Formula::And(f1, f2) => write!(f, "({}∧{})",f1,f2 ),
             Formula::Atomic(f1) => write!(f, "{}", f1),
-            Formula::Or(f1, f2) => write!(f, "{}∨{}", f1, f2),
-            Formula::Implies(f1,f2) => write!(f, "{}→{}", f1,f2),
-            Formula::Ifaif(f1,f2) => write!(f, "{}↔{}", f1,f2),
-            Formula::Exists(var, f1) => write!(f, "∃{}{}", var, f1),
-            Formula::Forall(var, f1) => write!(f, "∀{}{}", var, f1),                        
+            Formula::Or(f1, f2) => write!(f, "({}∨{})", f1, f2),
+            Formula::Implies(f1,f2) => write!(f, "({})→({})", f1,f2),
+            Formula::Ifaif(f1,f2) => write!(f, "({})↔({})", f1,f2),  
+            Formula::Close(quant, f1) => write!(f, "{}{}", quant, f1),                     
         }
     }    
 }
