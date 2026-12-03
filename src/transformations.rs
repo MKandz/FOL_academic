@@ -40,7 +40,7 @@ impl Formula {
     pub fn push_negation(self) -> Formula {   //doesnt work with implies and ifaif, will propagate error
         match self {
             Atomic(a) => Atomic(a),
-            And(a, b) => And(Box::new(a.push_negation()), (Box::new(b.push_negation()))),
+            And(a, b) => And(Box::new(a.push_negation()), Box::new(b.push_negation())),
             Or(a,b) => Or(Box::new(a.push_negation()), Box::new(b.push_negation())),
             Close(quant, a) => Close(quant, Box::new(a.push_negation())),
             Not(a) => {

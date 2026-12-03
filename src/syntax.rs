@@ -105,11 +105,13 @@ impl fmt::Display for  Literal{
 impl fmt::Display for Clause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.literals.is_empty() {write!(f, "□")}
-        else {            
-            for literal in self.literals.iter() {
-                let _ = write!(f, "{{{}}}", literal);
+        else {
+            let mut literals_iterator = self.literals.iter(); 
+            let _ = write!(f, "{{{}", literals_iterator.next().unwrap());            
+            for literal in literals_iterator {
+                let _ = write!(f, " ∨ {}", literal);
             }
-            write!(f, "")
+            write!(f, "}}")
         }
     }    
 }
@@ -118,8 +120,13 @@ impl Display for ClauseSet  {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let _ = write!(f, "{{");
         
-        for c in self.clauses.iter(){
-            let _ = write!(f, "{}", c);
+        let mut clauses_iterator = self.clauses.iter();
+        if !self.clauses.is_empty() {
+            let _ = write!(f, "{}", clauses_iterator.next().unwrap());
+        }        
+        
+        for c in clauses_iterator{
+            let _ = write!(f, " ∧ {}", c);
         }
         write!(f, "}}")
     }
@@ -142,9 +149,9 @@ impl Display for Formula  {
             Formula::And(f1, f2) => write!(f, "({}∧{})",f1,f2 ),
             Formula::Atomic(f1) => write!(f, "{}", f1),
             Formula::Or(f1, f2) => write!(f, "({}∨{})", f1, f2),
-            Formula::Implies(f1,f2) => write!(f, "({})→({})", f1,f2),
-            Formula::Ifaif(f1,f2) => write!(f, "({})↔({})", f1,f2),  
-            Formula::Close(quant, f1) => write!(f, "{}{}", quant, f1),                     
+            Formula::Implies(f1,f2) => write!(f, "({}→{})", f1,f2),
+            Formula::Ifaif(f1,f2) => write!(f, "({}↔{})", f1,f2),  
+            Formula::Close(quant, f1) => write!(f, "{}({})", quant, f1),                     
         }
     }    
 }
