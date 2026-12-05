@@ -26,6 +26,7 @@ impl Formula {
                     (And(f1_1, f1_2), f2) => And(Box::new(Or(f1_1, Box::new(f2.clone())).distribution_or()), Box::new(Or(f1_2, Box::new(f2)).distribution_or())),
                     (f1, And(f2_1, f2_2)) => And(Box::new(Or(f2_1, Box::new(f1.clone())).distribution_or()), Box::new(Or(f2_2, Box::new(f1)).distribution_or())),
                     (f1,f2) => Or(Box::new(f1), Box::new(f2)),
+                    
                 }                
             },
             Atomic(a) => Atomic(a),
@@ -63,5 +64,7 @@ impl Formula {
 
         }
     }
+
+    
 }
 

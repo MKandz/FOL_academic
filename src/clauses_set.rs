@@ -58,9 +58,6 @@ impl Formula {
             }
         }
     }
-
-
-
 }
 
 

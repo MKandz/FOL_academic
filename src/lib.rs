@@ -1,4 +1,5 @@
 pub mod substitution;
 pub mod syntax;
 pub mod clauses_set;
-pub mod transformations;
+pub mod normal_form;
+pub mod fresh_var;
