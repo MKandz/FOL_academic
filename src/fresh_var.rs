@@ -6,6 +6,7 @@ impl Formula {
     pub fn fresh_var(self) -> Formula {
         let mut counter = 0;
 
+
         let scope = Substitution::default();
         self.fresh_var_rec(&scope, &mut counter)
     }

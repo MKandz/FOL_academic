@@ -18,7 +18,7 @@ impl PNF {
 }
 
 impl Formula {
-    pub fn create_literal(self) -> Literal {
+    fn create_literal(self) -> Literal {
         match self {
             Atomic(a) => Literal::Plus(a),
             Not(a) => {
@@ -31,7 +31,7 @@ impl Formula {
         }
     }
 
-    pub fn create_clause(self, new_clause:&mut Clause) {
+    fn create_clause(self, new_clause:&mut Clause) {
         match self {
             Or(a, b) => {
                 a.create_clause(new_clause);
@@ -43,7 +43,7 @@ impl Formula {
         }    
     }
 
-    pub fn create_clause_set(self, new_clause_set: &mut ClauseSet) {
+    fn create_clause_set(self, new_clause_set: &mut ClauseSet) {
         
         match self {
             And(a, b) => {

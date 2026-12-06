@@ -1,4 +1,4 @@
-use crate::syntax::{Term, Atom, Clause, Literal, Substitution};
+use crate::syntax::{Atom, Clause, Formula::{self, And, Atomic, Close, Ifaif, Implies, Not, Or}, Literal, Substitution, Term};
 use std::collections::BTreeSet;
 
 impl Term {
@@ -27,8 +27,30 @@ impl Term {
 
 }
 
+    impl Formula {
+        pub fn formula_substitution(&self, subs_set: &Substitution) -> Formula {
+            match self {
+                Self::Atomic(a) => {
+                    let old_terms = a.terms.iter();
+                    let mut new_terms: Vec<Term> = Vec::new();
+                    for term in old_terms {
+                        new_terms.push(term.term_substitution(subs_set));
+                    }
+                    Atomic(Atom { predicative: a.predicative.clone(), terms: new_terms })
+                },
+                Self::And(a, b) => And(Box::new(a.formula_substitution(subs_set)), Box::new(b.formula_substitution(subs_set))),
+                Self::Or(a, b) => Or(Box::new(a.formula_substitution(subs_set)), Box::new(b.formula_substitution(subs_set))),
+                Self::Not(a) => Not(Box::new(a.formula_substitution(subs_set))),
+                Self::Close(q, a) => Close(q.clone(), Box::new(a.formula_substitution(subs_set))),
+                Self::Ifaif(a, b) => Ifaif(Box::new(a.formula_substitution(subs_set)), Box::new(b.formula_substitution(subs_set))), 
+                Self::Implies(a, b) => Implies(Box::new(a.formula_substitution(subs_set)), Box::new(b.formula_substitution(subs_set))),                    
+                                    
+            }
+        }
+    }
+
 impl Clause {
-    pub fn substitution(&self, subs_set: &Substitution) -> Clause {
+    pub fn clause_substitution(&self, subs_set: &Substitution) -> Clause {
         let mut new_clause = Clause { literals: BTreeSet::new() };
         let mut new_literal: Literal;
         

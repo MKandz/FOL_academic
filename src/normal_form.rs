@@ -1,4 +1,4 @@
-use crate::syntax::{Formula, Quantifier};
+use crate::syntax::{Formula, PNF, Quantifier};
 use crate::syntax::Formula::*;
 
 impl Formula {
@@ -64,6 +64,35 @@ impl Formula {
 
         }
     }
+
+    pub fn pull_quantifiers(self) -> PNF { //will work only on "and" and "or" because of the position on the pipeline
+        match self {
+            And(a, b) => {
+                let mut a_new = a.pull_quantifiers();
+                let mut b_new = b.pull_quantifiers();
+                a_new.prefixes.append(&mut b_new.prefixes);
+                PNF { prefixes: a_new.prefixes, formula: (And(Box::new(a_new.formula), Box::new(b_new.formula))) }
+            },
+            Or(a, b) => {
+                let mut a_new = a.pull_quantifiers();
+                let mut b_new = b.pull_quantifiers();
+                a_new.prefixes.append(&mut b_new.prefixes);
+                PNF { prefixes: a_new.prefixes, formula: (Or(Box::new(a_new.formula), Box::new(b_new.formula))) }
+            },
+            Close(quant, form) => {
+                let mut new_form = form.pull_quantifiers();
+                new_form.prefixes.push(quant);
+                PNF { prefixes: new_form.prefixes, formula: new_form.formula }
+            }
+
+
+            Not(a) => PNF { prefixes: Vec::new(), formula: Not(a) },
+            Atomic(a) => PNF { prefixes: Vec::new(), formula: Atomic(a) },
+            _ => panic!("Not all implies and if and only if eliminated "),
+
+        }
+    }
+
 
     
 }
