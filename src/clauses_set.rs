@@ -4,13 +4,13 @@ use crate::syntax::Formula::*;
 use crate::syntax::*;
 
 impl PNF {
-    pub fn skolem_to_clause_set(self) -> ClauseSet {
+    pub fn to_clause_set(self) -> ClauseSet {
         if !self.prefixes.is_empty() {
             panic!("Formula is not skolem form");
         }
-        let formula_to_extract = self.formula.eliminate_implies().push_negation().distribution_or();
+        
         let mut new_clause_set : ClauseSet = ClauseSet { clauses: BTreeSet::new() };
-        formula_to_extract.create_clause_set(&mut new_clause_set);
+        self.formula.distribution_or().create_clause_set(&mut new_clause_set);
         new_clause_set
     }
 

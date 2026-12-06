@@ -3,12 +3,12 @@ use crate::syntax::{Formula, Substitution, Term, Atom};
 use crate::syntax::Formula::*;
 
 impl Formula {
-    pub fn fresh_var(self) -> Formula {
-        let mut counter = 0;
+    pub fn fresh_var(self, var_counter: &mut usize) -> Formula {
+        
 
 
         let scope = Substitution::default();
-        self.fresh_var_rec(&scope, &mut counter)
+        self.fresh_var_rec(&scope, var_counter)
     }
 
     fn fresh_var_rec(self, scope: &Substitution, counter: &mut usize) -> Formula {

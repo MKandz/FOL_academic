@@ -23,3 +23,4 @@ fn create_function(counter: &mut usize) -> String {
     *counter += 1;
     new_func
 }
+

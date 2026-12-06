@@ -81,7 +81,7 @@ impl Formula {
             },
             Close(quant, form) => {
                 let mut new_form = form.pull_quantifiers();
-                new_form.prefixes.push(quant);
+                new_form.prefixes.insert(0, quant);
                 PNF { prefixes: new_form.prefixes, formula: new_form.formula }
             }
 
