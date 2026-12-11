@@ -1,5 +1,12 @@
-use crate::syntax::{Atom, Clause, Formula::{self, And, Atomic, Close, Ifaif, Implies, Not, Or}, Literal, Substitution, Term};
+use crate::syntax::{Atom, Clause, Formula::{self, And, Atomic, Close, Ifaif, Implies, Not, Or}, Literal::{self, Minus, Plus}, Substitution, Term::{self, Func, Var}};
 use std::collections::BTreeSet;
+
+pub fn create_variable(counter: &mut usize, prefix: String) -> String {
+    let new_var = format!("{}{}",prefix, counter);
+    *counter +=1;
+    new_var
+}
+
 
 impl Term {
     pub fn term_substitution(&self, subs_set: &Substitution) -> Term {
@@ -24,6 +31,18 @@ impl Term {
             }        
         }
     }
+
+    pub fn new_sub_for_term(&self, counter: &mut usize, new_sub: &mut Substitution) {
+        match self {
+            Var(var) => {new_sub.subs.entry(var.clone()).or_insert_with(|| Var(create_variable(counter, String::from("u_"))));},
+            Func(_, f_term) => {
+                for term in f_term.iter(){
+                    term.new_sub_for_term(counter, new_sub);
+                }
+            }                      
+             
+        }
+    } 
 
 }
 
@@ -75,5 +94,25 @@ impl Clause {
         }
         new_clause      
         
+    }
+
+    pub fn new_sub_for_clause(&self, counter: &mut usize) -> Substitution {
+        let mut new_sub = Substitution::default();
+        let literals = self.literals.iter();
+        for literal in literals{
+            let atom = match literal {
+                Plus(atom)| Minus(atom) => atom,              
+            };
+            for term in atom.terms.iter(){
+                term.new_sub_for_term(counter, &mut new_sub);
+            }
+        }
+        new_sub
+
+    }
+
+    pub fn rename_clause_resolution(&self, counter: &mut usize) -> Clause {
+        let sub = self.new_sub_for_clause(counter);
+        self.clause_substitution(&sub)
     }
 }

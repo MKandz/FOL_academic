@@ -1,6 +1,7 @@
 use crate::syntax::Quantifier::{Exists, Forall};
 use crate::syntax::{Formula, Substitution, Term, Atom};
 use crate::syntax::Formula::*;
+use crate::substitution::create_variable;
 
 impl Formula {
     pub fn fresh_var(self, var_counter: &mut usize) -> Formula {
@@ -19,7 +20,7 @@ impl Formula {
                     Exists(var) => (var, 0),
                     Forall(var) => (var, 1),                  
                 };
-                let new_var = create_variable(counter);
+                let new_var = create_variable(counter, String::from("x_"));
                 new_scope.subs.insert(old_var, Term::Var(new_var.clone()));
                 let new_quant = match flag {
                     0 => Exists(new_var),
@@ -56,9 +57,4 @@ impl Formula {
 
         }
     }    
-}
-fn create_variable(counter: &mut usize) -> String {
-    let new_var = format!("x_{}", counter);
-    *counter +=1;
-    new_var
 }

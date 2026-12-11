@@ -1,4 +1,6 @@
 use crate::syntax::{Quantifier::{Exists, Forall}, *};
+use crate::substitution::create_variable;
+
 impl PNF {
     pub fn to_skolem(self, counter: &mut usize) -> PNF {         
         let mut current_sub = Substitution::default();
@@ -7,7 +9,7 @@ impl PNF {
             match quant {
                 Forall(var) => u_closed_vars.push(Term::Var(var.clone())),
                 Exists(var) => {
-                    let sk_func = create_function(counter);
+                    let sk_func = create_variable(counter, String::from("sk_"));
                     current_sub.subs.insert(var.clone(), Term::Func(sk_func, u_closed_vars.clone()));                  
                 }             
             }
@@ -18,9 +20,5 @@ impl PNF {
     }
 }
 
-fn create_function(counter: &mut usize) -> String {
-    let new_func = format!("sk_{}", counter);
-    *counter += 1;
-    new_func
-}
+
 

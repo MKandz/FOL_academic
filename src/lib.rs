@@ -5,3 +5,5 @@ pub mod normal_form;
 pub mod fresh_var;
 pub mod skolem;
 pub mod pipeline;
+pub mod resolution;
+pub mod unification;
