@@ -7,3 +7,4 @@ pub mod skolem;
 pub mod pipeline;
 pub mod resolution;
 pub mod unification;
+pub mod parser;

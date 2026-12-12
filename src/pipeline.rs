@@ -17,13 +17,13 @@ pub fn pipeline(formula_set:BTreeSet<Formula>) -> ClauseSet {
     final_clause_set
 }
 
-pub fn theorem_prover(hypothesis:BTreeSet<Formula>, thesis: Formula, limit: usize) -> FinalResult{
+pub fn theorem_prover(hypothesis:BTreeSet<Formula>, thesis: Formula, limit_time: usize, limit_size: usize) -> FinalResult{
     let negation_thesis = Not(Box::new(thesis));
     let mut formula_set = hypothesis;
     formula_set.insert(negation_thesis);
-    let final_result = pipeline(formula_set).prover(limit);
+    let final_result = pipeline(formula_set).prover(limit_time, limit_size);
     match final_result {
-        Unknown => println!("Exceeded limit: {}.", limit),
+        Unknown => println!("Exceeded limit"),
         Satisfiable => println!("Theorem cannot be proven from the hypotheses"),
         Unsatisfiable => println!("Theorem is proven"),      
     }

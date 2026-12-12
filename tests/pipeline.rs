@@ -34,7 +34,7 @@ fn modus_ponens() {
         Formula::Implies(Box::new(p), Box::new(q.clone())),
     ]);
     assert!(matches!(
-        theorem_prover(hypothesis, q, 1000),
+        theorem_prover(hypothesis, q, 1000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -65,7 +65,7 @@ fn hypothetical_syllogism() {
     ]);
     let thesis = Formula::Implies(Box::new(p), Box::new(s));
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 5000),
+        theorem_prover(hypothesis, thesis, 5000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -99,7 +99,7 @@ fn socrates_is_mortal() {
 
     let hypothesis = BTreeSet::from([rule, man_socrates]);
     assert!(matches!(
-        theorem_prover(hypothesis, mortal_socrates, 1000),
+        theorem_prover(hypothesis, mortal_socrates, 1000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -138,7 +138,7 @@ fn symmetric_relation() {
 
     let hypothesis = BTreeSet::from([rule, r_a_b]);
     assert!(matches!(
-        theorem_prover(hypothesis, r_b_a, 1000),
+        theorem_prover(hypothesis, r_b_a, 1000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -161,7 +161,7 @@ fn existential_introduction() {
 
     let hypothesis = BTreeSet::from([p_a]);
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 1000),
+        theorem_prover(hypothesis, thesis, 1000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -184,7 +184,7 @@ fn forall_implies_exists() {
 
     let hypothesis = BTreeSet::from([hyp]);
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 1000),
+        theorem_prover(hypothesis, thesis, 1000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -213,7 +213,7 @@ fn not_exists_implies_forall_not() {
 
     let hypothesis = BTreeSet::from([hyp]);
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 1000),
+        theorem_prover(hypothesis, thesis, 1000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -249,7 +249,7 @@ fn exists_forall_implies_forall_exists() {
 
     let hypothesis = BTreeSet::from([hyp]);
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 2000),
+        theorem_prover(hypothesis, thesis, 2000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -276,7 +276,7 @@ fn drinker_paradox() {
 
     let hypothesis: BTreeSet<Formula> = BTreeSet::new();
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 5000),
+        theorem_prover(hypothesis, thesis, 5000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -312,7 +312,7 @@ fn barber_hypothesis_proves_anything() {
 
     let hypothesis = BTreeSet::from([barber]);
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 5000),
+        theorem_prover(hypothesis, thesis, 5000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -374,7 +374,7 @@ fn transitivity_chain() {
 
     let hypothesis = BTreeSet::from([transitivity, r_a_b, r_b_c, r_c_d]);
     assert!(matches!(
-        theorem_prover(hypothesis, r_a_d, 20000),
+        theorem_prover(hypothesis, r_a_d, 20000, 100000),
         FinalResult::Unsatisfiable
     ));
 }
@@ -398,7 +398,7 @@ fn independent_atoms_not_provable() {
     });
     let hypothesis = BTreeSet::from([p]);
     assert!(matches!(
-        theorem_prover(hypothesis, q, 1000),
+        theorem_prover(hypothesis, q, 1000, 100000),
         FinalResult::Satisfiable
     ));
 }
@@ -419,7 +419,7 @@ fn affirming_the_consequent() {
         q,
     ]);
     assert!(matches!(
-        theorem_prover(hypothesis, p, 1000),
+        theorem_prover(hypothesis, p, 1000, 100000),
         FinalResult::Satisfiable
     ));
 }
@@ -442,7 +442,7 @@ fn exists_does_not_imply_forall() {
 
     let hypothesis = BTreeSet::from([hyp]);
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 1000),
+        theorem_prover(hypothesis, thesis, 1000, 100000),
         FinalResult::Satisfiable
     ));
 }
@@ -465,7 +465,7 @@ fn one_instance_does_not_imply_forall() {
 
     let hypothesis = BTreeSet::from([p_a]);
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 1000),
+        theorem_prover(hypothesis, thesis, 1000, 100000),
         FinalResult::Satisfiable
     ));
 }
@@ -487,7 +487,7 @@ fn symmetry_not_assumed() {
 
     let hypothesis = BTreeSet::from([r_a_b]);
     assert!(matches!(
-        theorem_prover(hypothesis, r_b_a, 1000),
+        theorem_prover(hypothesis, r_b_a, 1000, 100000),
         FinalResult::Satisfiable
     ));
 }
@@ -523,7 +523,7 @@ fn forall_exists_does_not_imply_exists_forall() {
 
     let hypothesis = BTreeSet::from([hyp]);
     assert!(matches!(
-        theorem_prover(hypothesis, thesis, 2000),
+        theorem_prover(hypothesis, thesis, 2000, 100000),
         FinalResult::Satisfiable
     ));
 }
@@ -561,7 +561,7 @@ fn limit_zero_gives_unknown() {
 
     let hypothesis = BTreeSet::from([rule, man_socrates]);
     assert!(matches!(
-        theorem_prover(hypothesis, mortal_socrates, 0),
+        theorem_prover(hypothesis, mortal_socrates, 0, 100000),
         FinalResult::Unknown
     ));
 }

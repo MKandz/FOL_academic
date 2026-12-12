@@ -30,7 +30,7 @@ fn barber_paradox() {
     let set = ClauseSet {
         clauses: BTreeSet::from([c1, c2]),
     };
-    assert!(matches!(set.prover(500), FinalResult::Unsatisfiable));
+    assert!(matches!(set.prover(500, 100000), FinalResult::Unsatisfiable));
 }
 
 // Pelletier 18 negato e skolemizzato: {F(y)} e {¬F(g(y))}.
@@ -58,7 +58,7 @@ fn pelletier_18_negated() {
     let set = ClauseSet {
         clauses: BTreeSet::from([c1, c2]),
     };
-    assert!(matches!(set.prover(200), FinalResult::Unsatisfiable));
+    assert!(matches!(set.prover(200, 100000), FinalResult::Unsatisfiable));
 }
 
 // Saturazione finita: {P(a)}, {¬P(x),Q(x)}, {¬Q(x),R(x)}, {¬R(b)}.
@@ -105,7 +105,7 @@ fn finite_saturation_is_satisfiable() {
     let set = ClauseSet {
         clauses: BTreeSet::from([c1, c2, c3, c4]),
     };
-    assert!(matches!(set.prover(10000), FinalResult::Satisfiable));
+    assert!(matches!(set.prover(10000, 100000), FinalResult::Satisfiable));
 }
 
 // {P(a)} e {¬P(x), P(f(x))}: genera P(f(a)), P(f(f(a))), ... senza fine,
@@ -138,7 +138,7 @@ fn infinite_derivation_stops_at_limit() {
     let set = ClauseSet {
         clauses: BTreeSet::from([c1, c2]),
     };
-    assert!(matches!(set.prover(200), FinalResult::Unknown));
+    assert!(matches!(set.prover(200, 100000), FinalResult::Unknown));
 }
 
 // Catena proposizionale: p0, p_i -> p_{i+1} per i = 0..7, ¬p8.
@@ -176,7 +176,7 @@ fn propositional_chain() {
     });
 
     let set = ClauseSet { clauses };
-    assert!(matches!(set.prover(20000), FinalResult::Unsatisfiable));
+    assert!(matches!(set.prover(20000, 100000), FinalResult::Unsatisfiable));
 }
 
 // Transitività su una catena: R(c0,c1), R(c1,c2), R(c2,c3), ∀xyz(R(x,y)∧R(y,z)->R(x,z)), ¬R(c0,c3).
@@ -235,7 +235,7 @@ fn transitivity_chain() {
     });
 
     let set = ClauseSet { clauses };
-    assert!(matches!(set.prover(20000), FinalResult::Unsatisfiable));
+    assert!(matches!(set.prover(20000, 100000), FinalResult::Unsatisfiable));
 }
 
 // Principio dei cassetti con 3 piccioni e 2 buche, in forma proposizionale:
@@ -279,5 +279,5 @@ fn pigeonhole_3_2() {
     }
 
     let set = ClauseSet { clauses };
-    assert!(matches!(set.prover(100000), FinalResult::Unsatisfiable));
+    assert!(matches!(set.prover(100000, 100000), FinalResult::Unsatisfiable));
 }

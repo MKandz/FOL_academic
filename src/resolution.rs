@@ -12,7 +12,7 @@ pub enum FinalResult {
 }
 
 impl ClauseSet {
-    pub fn prover(self, limit: usize) -> FinalResult {
+    pub fn prover(self, limit_time: usize, limit_size: usize) -> FinalResult {
         let mut counter = 0;
         let mut clauses_set = ClauseSet::default();
         for clause in self.clauses.into_iter(){
@@ -30,8 +30,9 @@ impl ClauseSet {
 
         while let Some(clause) = fifo_vec.pop_front(){
             if clause.literals.is_empty() {return Unsatisfiable;}
-            if iteration > limit {return Unknown;}
+            if iteration > limit_time {return Unknown;}
             iteration +=1;
+            if fifo_vec.len() + processed_set.len() > limit_size {return Unknown;}
 
             let factor_iter = clause.factorization().clauses;
             for factor in factor_iter.iter() {
