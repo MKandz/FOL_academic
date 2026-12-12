@@ -1,211 +1,567 @@
-// Test di pipeline.rs: da insieme di formule a insieme di clausole.
-// Lancia solo questo file con:  cargo test --test pipeline
-
 use std::collections::BTreeSet;
-use fol::pipeline::pipeline;
+
+// Adatta questi import ai percorsi reali del tuo pacchetto.
+use fol::pipeline::theorem_prover;
+use fol::resolution::FinalResult;
 use fol::syntax::*;
-use fol::syntax::Formula::*;
-use fol::syntax::Quantifier::{Exists, Forall};
-use fol::syntax::Term::{Func, Var};
 
-#[test]
-fn insieme_vuoto() {
-    let insieme: BTreeSet<Formula> = BTreeSet::new();
-    assert_eq!(pipeline(insieme).to_string(), "{}");
-}
+// ASSUNZIONI SULLA TUA SINTASSI (controllale):
+// - theorem_prover(hypothesis: BTreeSet<Formula>, thesis: Formula, limit: usize) -> FinalResult
+//   (ora stampa e non restituisce niente: va fatta restituire il risultato per poter fare assert)
+// - Formula::Atomic(Atom), Formula::Not(Box<Formula>),
+//   Formula::And / Or / Implies / Ifaif (Box<Formula>, Box<Formula>),
+//   Formula::Close(Quantifier, Box<Formula>)
+// - Formula e Atom derivano Clone.
+// Tutte le formule usate sono chiuse (nessuna variabile libera).
 
+// ------------------------------------------------------------------
+// TEOREMI VERI: la tesi segue dalle ipotesi, risultato atteso Unsatisfiable.
+// ------------------------------------------------------------------
+
+// Modus ponens: P, P -> Q |= Q.
 #[test]
-fn implicazione() {
-    let a = Func("a".to_string(), vec![]);
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Implies(
-        Box::new(Atomic(Atom { predicative: "P".to_string(), terms: vec![a.clone()] })),
-        Box::new(Atomic(Atom { predicative: "Q".to_string(), terms: vec![a.clone()] })),
+fn modus_ponens() {
+    let p = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![],
+    });
+    let q = Formula::Atomic(Atom {
+        predicative: String::from("Q"),
+        terms: vec![],
+    });
+    let hypothesis = BTreeSet::from([
+        p.clone(),
+        Formula::Implies(Box::new(p), Box::new(q.clone())),
+    ]);
+    assert!(matches!(
+        theorem_prover(hypothesis, q, 1000),
+        FinalResult::Unsatisfiable
     ));
-    assert_eq!(pipeline(insieme).to_string(), "{{Q(a) ∨ ¬P(a)}}");
 }
 
+// Sillogismo ipotetico: P -> Q, Q -> R, R -> S |= P -> S.
 #[test]
-fn bicondizionale() {
-    let a = Func("a".to_string(), vec![]);
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Ifaif(
-        Box::new(Atomic(Atom { predicative: "P".to_string(), terms: vec![a.clone()] })),
-        Box::new(Atomic(Atom { predicative: "Q".to_string(), terms: vec![a.clone()] })),
+fn hypothetical_syllogism() {
+    let p = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![],
+    });
+    let q = Formula::Atomic(Atom {
+        predicative: String::from("Q"),
+        terms: vec![],
+    });
+    let r = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![],
+    });
+    let s = Formula::Atomic(Atom {
+        predicative: String::from("S"),
+        terms: vec![],
+    });
+    let hypothesis = BTreeSet::from([
+        Formula::Implies(Box::new(p.clone()), Box::new(q.clone())),
+        Formula::Implies(Box::new(q), Box::new(r.clone())),
+        Formula::Implies(Box::new(r), Box::new(s.clone())),
+    ]);
+    let thesis = Formula::Implies(Box::new(p), Box::new(s));
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 5000),
+        FinalResult::Unsatisfiable
     ));
-    assert_eq!(pipeline(insieme).to_string(), "{{P(a) ∨ ¬Q(a)} ∧ {Q(a) ∨ ¬P(a)}}");
 }
 
+// Socrate: ∀x (Man(x) -> Mortal(x)), Man(socrates) |= Mortal(socrates).
 #[test]
-fn negazione_di_bicondizionale() {
-    let a = Func("a".to_string(), vec![]);
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Not(Box::new(Ifaif(
-        Box::new(Atomic(Atom { predicative: "P".to_string(), terms: vec![a.clone()] })),
-        Box::new(Atomic(Atom { predicative: "Q".to_string(), terms: vec![a.clone()] })),
-    ))));
-    assert_eq!(pipeline(insieme).to_string(), "{{P(a) ∨ Q(a)} ∧ {P(a) ∨ ¬P(a)} ∧ {Q(a) ∨ ¬Q(a)} ∧ {¬P(a) ∨ ¬Q(a)}}");
+fn socrates_is_mortal() {
+    let socrates = Term::Func(String::from("socrates"), vec![]);
+    let x = Term::Var(String::from("x"));
+
+    let man_x = Formula::Atomic(Atom {
+        predicative: String::from("Man"),
+        terms: vec![x.clone()],
+    });
+    let mortal_x = Formula::Atomic(Atom {
+        predicative: String::from("Mortal"),
+        terms: vec![x],
+    });
+    let rule = Formula::Close(
+        Quantifier::Forall(String::from("x")),
+        Box::new(Formula::Implies(Box::new(man_x), Box::new(mortal_x))),
+    );
+    let man_socrates = Formula::Atomic(Atom {
+        predicative: String::from("Man"),
+        terms: vec![socrates.clone()],
+    });
+    let mortal_socrates = Formula::Atomic(Atom {
+        predicative: String::from("Mortal"),
+        terms: vec![socrates],
+    });
+
+    let hypothesis = BTreeSet::from([rule, man_socrates]);
+    assert!(matches!(
+        theorem_prover(hypothesis, mortal_socrates, 1000),
+        FinalResult::Unsatisfiable
+    ));
 }
 
+// Simmetria: ∀x ∀y (R(x,y) -> R(y,x)), R(a,b) |= R(b,a).
 #[test]
-fn sillogismo() {
-    let x = Var("x".to_string());
-    let socrate = Func("socrate".to_string(), vec![]);
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Close(
-        Forall("x".to_string()),
-        Box::new(Implies(
-            Box::new(Atomic(Atom { predicative: "Uomo".to_string(), terms: vec![x.clone()] })),
-            Box::new(Atomic(Atom { predicative: "Mortale".to_string(), terms: vec![x.clone()] })),
+fn symmetric_relation() {
+    let a = Term::Func(String::from("a"), vec![]);
+    let b = Term::Func(String::from("b"), vec![]);
+    let x = Term::Var(String::from("x"));
+    let y = Term::Var(String::from("y"));
+
+    let r_x_y = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![x.clone(), y.clone()],
+    });
+    let r_y_x = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![y, x],
+    });
+    let rule = Formula::Close(
+        Quantifier::Forall(String::from("x")),
+        Box::new(Formula::Close(
+            Quantifier::Forall(String::from("y")),
+            Box::new(Formula::Implies(Box::new(r_x_y), Box::new(r_y_x))),
         )),
+    );
+    let r_a_b = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![a.clone(), b.clone()],
+    });
+    let r_b_a = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![b, a],
+    });
+
+    let hypothesis = BTreeSet::from([rule, r_a_b]);
+    assert!(matches!(
+        theorem_prover(hypothesis, r_b_a, 1000),
+        FinalResult::Unsatisfiable
     ));
-    insieme.insert(Atomic(Atom { predicative: "Uomo".to_string(), terms: vec![socrate.clone()] }));
-    insieme.insert(Not(Box::new(Atomic(Atom { predicative: "Mortale".to_string(), terms: vec![socrate.clone()] }))));
-    assert_eq!(pipeline(insieme).to_string(), "{{Mortale(x_0) ∨ ¬Uomo(x_0)} ∧ {Uomo(socrate)} ∧ {¬Mortale(socrate)}}");
 }
 
+// Introduzione dell'esistenziale: P(a) |= ∃x P(x).
 #[test]
-fn negazione_di_forall_diventa_costante() {
-    let x = Var("x".to_string());
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Not(Box::new(Close(
-        Forall("x".to_string()),
-        Box::new(Atomic(Atom { predicative: "P".to_string(), terms: vec![x.clone()] })),
-    ))));
-    assert_eq!(pipeline(insieme).to_string(), "{{¬P(sk_0)}}");
+fn existential_introduction() {
+    let a = Term::Func(String::from("a"), vec![]);
+    let x = Term::Var(String::from("x"));
+
+    let p_a = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![a],
+    });
+    let p_x = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![x],
+    });
+    let thesis = Formula::Close(Quantifier::Exists(String::from("x")), Box::new(p_x));
+
+    let hypothesis = BTreeSet::from([p_a]);
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 1000),
+        FinalResult::Unsatisfiable
+    ));
 }
 
+// ∀x P(x) |= ∃x P(x) (in FOL classica i domini non sono vuoti).
 #[test]
-fn quantificatore_dentro_or_con_and() {
-    // (∀x (P(x) ∧ Q(x))) ∨ R(a)
-    let x = Var("x".to_string());
-    let a = Func("a".to_string(), vec![]);
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Or(
-        Box::new(Close(
-            Forall("x".to_string()),
-            Box::new(And(
-                Box::new(Atomic(Atom { predicative: "P".to_string(), terms: vec![x.clone()] })),
-                Box::new(Atomic(Atom { predicative: "Q".to_string(), terms: vec![x.clone()] })),
-            )),
+fn forall_implies_exists() {
+    let x = Term::Var(String::from("x"));
+
+    let p_x_1 = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![x.clone()],
+    });
+    let p_x_2 = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![x],
+    });
+    let hyp = Formula::Close(Quantifier::Forall(String::from("x")), Box::new(p_x_1));
+    let thesis = Formula::Close(Quantifier::Exists(String::from("x")), Box::new(p_x_2));
+
+    let hypothesis = BTreeSet::from([hyp]);
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 1000),
+        FinalResult::Unsatisfiable
+    ));
+}
+
+// De Morgan per i quantificatori: ¬∃x P(x) |= ∀x ¬P(x).
+#[test]
+fn not_exists_implies_forall_not() {
+    let x = Term::Var(String::from("x"));
+
+    let p_x_1 = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![x.clone()],
+    });
+    let p_x_2 = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![x],
+    });
+    let hyp = Formula::Not(Box::new(Formula::Close(
+        Quantifier::Exists(String::from("x")),
+        Box::new(p_x_1),
+    )));
+    let thesis = Formula::Close(
+        Quantifier::Forall(String::from("x")),
+        Box::new(Formula::Not(Box::new(p_x_2))),
+    );
+
+    let hypothesis = BTreeSet::from([hyp]);
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 1000),
+        FinalResult::Unsatisfiable
+    ));
+}
+
+// Scambio dei quantificatori (verso valido): ∃x ∀y R(x,y) |= ∀y ∃x R(x,y).
+#[test]
+fn exists_forall_implies_forall_exists() {
+    let x = Term::Var(String::from("x"));
+    let y = Term::Var(String::from("y"));
+
+    let r_1 = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![x.clone(), y.clone()],
+    });
+    let r_2 = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![x, y],
+    });
+    let hyp = Formula::Close(
+        Quantifier::Exists(String::from("x")),
+        Box::new(Formula::Close(
+            Quantifier::Forall(String::from("y")),
+            Box::new(r_1),
         )),
-        Box::new(Atomic(Atom { predicative: "R".to_string(), terms: vec![a.clone()] })),
-    ));
-    assert_eq!(pipeline(insieme).to_string(), "{{P(x_0) ∨ R(a)} ∧ {Q(x_0) ∨ R(a)}}");
-}
-
-#[test]
-fn forall_exists_e_exists_forall() {
-    let x = Var("x".to_string());
-    let y = Var("y".to_string());
-    let mut insieme_1: BTreeSet<Formula> = BTreeSet::new();
-    insieme_1.insert(Close(
-        Forall("x".to_string()),
-        Box::new(Close(Exists("y".to_string()), Box::new(Atomic(Atom { predicative: "Ama".to_string(), terms: vec![x.clone(), y.clone()] })))),
-    ));
-    let mut insieme_2: BTreeSet<Formula> = BTreeSet::new();
-    insieme_2.insert(Close(
-        Exists("y".to_string()),
-        Box::new(Close(Forall("x".to_string()), Box::new(Atomic(Atom { predicative: "Ama".to_string(), terms: vec![x.clone(), y.clone()] })))),
-    ));
-    assert_eq!(pipeline(insieme_1).to_string(), "{{Ama(x_0,sk_0(x_0))}}");
-    assert_eq!(pipeline(insieme_2).to_string(), "{{Ama(x_1,sk_0)}}");
-}
-
-#[test]
-fn oscuramento() {
-    // ∀x (P(x) → ∃x Q(x))
-    let x = Var("x".to_string());
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Close(
-        Forall("x".to_string()),
-        Box::new(Implies(
-            Box::new(Atomic(Atom { predicative: "P".to_string(), terms: vec![x.clone()] })),
-            Box::new(Close(Exists("x".to_string()), Box::new(Atomic(Atom { predicative: "Q".to_string(), terms: vec![x.clone()] })))),
+    );
+    let thesis = Formula::Close(
+        Quantifier::Forall(String::from("y")),
+        Box::new(Formula::Close(
+            Quantifier::Exists(String::from("x")),
+            Box::new(r_2),
         )),
+    );
+
+    let hypothesis = BTreeSet::from([hyp]);
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 2000),
+        FinalResult::Unsatisfiable
     ));
-    assert_eq!(pipeline(insieme).to_string(), "{{Q(sk_0(x_0)) ∨ ¬P(x_0)}}");
 }
 
+// Paradosso del bevitore, senza ipotesi: |= ∃x (D(x) -> ∀y D(y)).
 #[test]
-fn contatori_condivisi_tra_formule() {
-    let x = Var("x".to_string());
-    let y = Var("y".to_string());
-    let z = Var("z".to_string());
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Close(
-        Forall("x".to_string()),
-        Box::new(Close(Exists("y".to_string()), Box::new(Atomic(Atom { predicative: "R".to_string(), terms: vec![x.clone(), y.clone()] })))),
+fn drinker_paradox() {
+    let x = Term::Var(String::from("x"));
+    let y = Term::Var(String::from("y"));
+
+    let d_x = Formula::Atomic(Atom {
+        predicative: String::from("D"),
+        terms: vec![x],
+    });
+    let d_y = Formula::Atomic(Atom {
+        predicative: String::from("D"),
+        terms: vec![y],
+    });
+    let all_drink = Formula::Close(Quantifier::Forall(String::from("y")), Box::new(d_y));
+    let thesis = Formula::Close(
+        Quantifier::Exists(String::from("x")),
+        Box::new(Formula::Implies(Box::new(d_x), Box::new(all_drink))),
+    );
+
+    let hypothesis: BTreeSet<Formula> = BTreeSet::new();
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 5000),
+        FinalResult::Unsatisfiable
     ));
-    insieme.insert(Close(Exists("z".to_string()), Box::new(Atomic(Atom { predicative: "S".to_string(), terms: vec![z.clone()] }))));
-    assert_eq!(pipeline(insieme).to_string(), "{{R(x_0,sk_0(x_0))} ∧ {S(sk_1)}}");
 }
 
+// Ex falso: le ipotesi del barbiere sono contraddittorie, quindi qualsiasi tesi segue.
+// Ipotesi: ∀x (S(b,x) <-> ¬S(x,x)). Tesi: P(a), con P estraneo alle ipotesi.
+// Richiede la fattorizzazione.
 #[test]
-fn formula_grande() {
-    // ∀x ∀y (Ama(x,y) → ∃z (Ama(y,z) ∧ ¬Odia(x,z)))
-    let x = Var("x".to_string());
-    let y = Var("y".to_string());
-    let z = Var("z".to_string());
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Close(
-        Forall("x".to_string()),
-        Box::new(Close(
-            Forall("y".to_string()),
-            Box::new(Implies(
-                Box::new(Atomic(Atom { predicative: "Ama".to_string(), terms: vec![x.clone(), y.clone()] })),
-                Box::new(Close(
-                    Exists("z".to_string()),
-                    Box::new(And(
-                        Box::new(Atomic(Atom { predicative: "Ama".to_string(), terms: vec![y.clone(), z.clone()] })),
-                        Box::new(Not(Box::new(Atomic(Atom { predicative: "Odia".to_string(), terms: vec![x.clone(), z.clone()] })))),
-                    )),
+fn barber_hypothesis_proves_anything() {
+    let b = Term::Func(String::from("b"), vec![]);
+    let a = Term::Func(String::from("a"), vec![]);
+    let x = Term::Var(String::from("x"));
+
+    let s_b_x = Formula::Atomic(Atom {
+        predicative: String::from("S"),
+        terms: vec![b, x.clone()],
+    });
+    let s_x_x = Formula::Atomic(Atom {
+        predicative: String::from("S"),
+        terms: vec![x.clone(), x],
+    });
+    let barber = Formula::Close(
+        Quantifier::Forall(String::from("x")),
+        Box::new(Formula::Ifaif(
+            Box::new(s_b_x),
+            Box::new(Formula::Not(Box::new(s_x_x))),
+        )),
+    );
+    let thesis = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![a],
+    });
+
+    let hypothesis = BTreeSet::from([barber]);
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 5000),
+        FinalResult::Unsatisfiable
+    ));
+}
+
+// Transitività su una catena: ∀x∀y∀z (R(x,y) ∧ R(y,z) -> R(x,z)), R(a,b), R(b,c), R(c,d) |= R(a,d).
+// Pesante: senza sussunzione i risolventi della transitività crescono molto.
+#[test]
+
+fn transitivity_chain() {
+    let a = Term::Func(String::from("a"), vec![]);
+    let b = Term::Func(String::from("b"), vec![]);
+    let c = Term::Func(String::from("c"), vec![]);
+    let d = Term::Func(String::from("d"), vec![]);
+    let x = Term::Var(String::from("x"));
+    let y = Term::Var(String::from("y"));
+    let z = Term::Var(String::from("z"));
+
+    let r_x_y = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![x.clone(), y.clone()],
+    });
+    let r_y_z = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![y, z.clone()],
+    });
+    let r_x_z = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![x, z],
+    });
+    let transitivity = Formula::Close(
+        Quantifier::Forall(String::from("x")),
+        Box::new(Formula::Close(
+            Quantifier::Forall(String::from("y")),
+            Box::new(Formula::Close(
+                Quantifier::Forall(String::from("z")),
+                Box::new(Formula::Implies(
+                    Box::new(Formula::And(Box::new(r_x_y), Box::new(r_y_z))),
+                    Box::new(r_x_z),
                 )),
             )),
         )),
-    ));
-    assert_eq!(
-        pipeline(insieme).to_string(),
-        "{{Ama(x_1,sk_0(x_0,x_1)) ∨ ¬Ama(x_0,x_1)} ∧ {¬Ama(x_0,x_1) ∨ ¬Odia(x_0,sk_0(x_0,x_1))}}"
     );
+    let r_a_b = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![a.clone(), b.clone()],
+    });
+    let r_b_c = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![b, c.clone()],
+    });
+    let r_c_d = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![c, d.clone()],
+    });
+    let r_a_d = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![a, d],
+    });
+
+    let hypothesis = BTreeSet::from([transitivity, r_a_b, r_b_c, r_c_d]);
+    assert!(matches!(
+        theorem_prover(hypothesis, r_a_d, 20000),
+        FinalResult::Unsatisfiable
+    ));
 }
 
+// ------------------------------------------------------------------
+// NON TEOREMI: la tesi NON segue dalle ipotesi, risultato atteso Satisfiable.
+// Ho scelto solo casi in cui l'insieme di clausole satura in modo finito,
+// così il risultato non dipende dal limite.
+// ------------------------------------------------------------------
+
+// P |= Q è falso (atomi indipendenti).
 #[test]
-fn barbiere() {
-    // ∃x ∀y (Rade(x,y) ↔ ¬Rade(y,y))
-    let x = Var("x".to_string());
-    let y = Var("y".to_string());
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Close(
-        Exists("x".to_string()),
-        Box::new(Close(
-            Forall("y".to_string()),
-            Box::new(Ifaif(
-                Box::new(Atomic(Atom { predicative: "Rade".to_string(), terms: vec![x.clone(), y.clone()] })),
-                Box::new(Not(Box::new(Atomic(Atom { predicative: "Rade".to_string(), terms: vec![y.clone(), y.clone()] })))),
-            )),
-        )),
+fn independent_atoms_not_provable() {
+    let p = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![],
+    });
+    let q = Formula::Atomic(Atom {
+        predicative: String::from("Q"),
+        terms: vec![],
+    });
+    let hypothesis = BTreeSet::from([p]);
+    assert!(matches!(
+        theorem_prover(hypothesis, q, 1000),
+        FinalResult::Satisfiable
     ));
-    assert_eq!(
-        pipeline(insieme).to_string(),
-        "{{Rade(x_1,x_1) ∨ Rade(sk_0,x_1)} ∧ {¬Rade(x_1,x_1) ∨ ¬Rade(sk_0,x_1)}}"
-    );
 }
 
+// Affermazione del conseguente: P -> Q, Q |= P è falso.
 #[test]
-fn nessun_quantificatore_resta_nell_output() {
-    // ogni nome nell'output è x_N, sk_N, una costante o un predicato: mai i nomi originali x, y
-    let x = Var("x".to_string());
-    let y = Var("y".to_string());
-    let mut insieme: BTreeSet<Formula> = BTreeSet::new();
-    insieme.insert(Close(
-        Forall("x".to_string()),
-        Box::new(Or(
-            Box::new(Atomic(Atom { predicative: "P".to_string(), terms: vec![x.clone()] })),
-            Box::new(Close(Exists("y".to_string()), Box::new(Atomic(Atom { predicative: "Q".to_string(), terms: vec![x.clone(), y.clone()] })))),
-        )),
+fn affirming_the_consequent() {
+    let p = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![],
+    });
+    let q = Formula::Atomic(Atom {
+        predicative: String::from("Q"),
+        terms: vec![],
+    });
+    let hypothesis = BTreeSet::from([
+        Formula::Implies(Box::new(p.clone()), Box::new(q.clone())),
+        q,
+    ]);
+    assert!(matches!(
+        theorem_prover(hypothesis, p, 1000),
+        FinalResult::Satisfiable
     ));
-    let risultato = pipeline(insieme).to_string();
-    assert!(!risultato.contains('∀') && !risultato.contains('∃'));
-    assert!(!risultato.contains("(x)") && !risultato.contains(",y)"));
+}
+
+// ∃x P(x) |= ∀x P(x) è falso.
+#[test]
+fn exists_does_not_imply_forall() {
+    let x = Term::Var(String::from("x"));
+
+    let p_x_1 = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![x.clone()],
+    });
+    let p_x_2 = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![x],
+    });
+    let hyp = Formula::Close(Quantifier::Exists(String::from("x")), Box::new(p_x_1));
+    let thesis = Formula::Close(Quantifier::Forall(String::from("x")), Box::new(p_x_2));
+
+    let hypothesis = BTreeSet::from([hyp]);
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 1000),
+        FinalResult::Satisfiable
+    ));
+}
+
+// P(a) |= ∀x P(x) è falso.
+#[test]
+fn one_instance_does_not_imply_forall() {
+    let a = Term::Func(String::from("a"), vec![]);
+    let x = Term::Var(String::from("x"));
+
+    let p_a = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![a],
+    });
+    let p_x = Formula::Atomic(Atom {
+        predicative: String::from("P"),
+        terms: vec![x],
+    });
+    let thesis = Formula::Close(Quantifier::Forall(String::from("x")), Box::new(p_x));
+
+    let hypothesis = BTreeSet::from([p_a]);
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 1000),
+        FinalResult::Satisfiable
+    ));
+}
+
+// R(a,b) |= R(b,a) è falso (la relazione non è dichiarata simmetrica).
+#[test]
+fn symmetry_not_assumed() {
+    let a = Term::Func(String::from("a"), vec![]);
+    let b = Term::Func(String::from("b"), vec![]);
+
+    let r_a_b = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![a.clone(), b.clone()],
+    });
+    let r_b_a = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![b, a],
+    });
+
+    let hypothesis = BTreeSet::from([r_a_b]);
+    assert!(matches!(
+        theorem_prover(hypothesis, r_b_a, 1000),
+        FinalResult::Satisfiable
+    ));
+}
+
+// Scambio dei quantificatori nel verso non valido: ∀x ∃y R(x,y) |= ∃y ∀x R(x,y) è falso.
+#[test]
+fn forall_exists_does_not_imply_exists_forall() {
+    let x = Term::Var(String::from("x"));
+    let y = Term::Var(String::from("y"));
+
+    let r_1 = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![x.clone(), y.clone()],
+    });
+    let r_2 = Formula::Atomic(Atom {
+        predicative: String::from("R"),
+        terms: vec![x, y],
+    });
+    let hyp = Formula::Close(
+        Quantifier::Forall(String::from("x")),
+        Box::new(Formula::Close(
+            Quantifier::Exists(String::from("y")),
+            Box::new(r_1),
+        )),
+    );
+    let thesis = Formula::Close(
+        Quantifier::Exists(String::from("y")),
+        Box::new(Formula::Close(
+            Quantifier::Forall(String::from("x")),
+            Box::new(r_2),
+        )),
+    );
+
+    let hypothesis = BTreeSet::from([hyp]);
+    assert!(matches!(
+        theorem_prover(hypothesis, thesis, 2000),
+        FinalResult::Satisfiable
+    ));
+}
+
+// ------------------------------------------------------------------
+// LIMITE
+// ------------------------------------------------------------------
+
+// Il caso di Socrate con limite 0: servono più giri, quindi il risultato è Unknown.
+#[test]
+fn limit_zero_gives_unknown() {
+    let socrates = Term::Func(String::from("socrates"), vec![]);
+    let x = Term::Var(String::from("x"));
+
+    let man_x = Formula::Atomic(Atom {
+        predicative: String::from("Man"),
+        terms: vec![x.clone()],
+    });
+    let mortal_x = Formula::Atomic(Atom {
+        predicative: String::from("Mortal"),
+        terms: vec![x],
+    });
+    let rule = Formula::Close(
+        Quantifier::Forall(String::from("x")),
+        Box::new(Formula::Implies(Box::new(man_x), Box::new(mortal_x))),
+    );
+    let man_socrates = Formula::Atomic(Atom {
+        predicative: String::from("Man"),
+        terms: vec![socrates.clone()],
+    });
+    let mortal_socrates = Formula::Atomic(Atom {
+        predicative: String::from("Mortal"),
+        terms: vec![socrates],
+    });
+
+    let hypothesis = BTreeSet::from([rule, man_socrates]);
+    assert!(matches!(
+        theorem_prover(hypothesis, mortal_socrates, 0),
+        FinalResult::Unknown
+    ));
 }
